@@ -3,7 +3,7 @@ import { ArrowLeft, Download, FileSpreadsheet } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import type {
   Ewidencja as TEwidencja, OznaczeniePola, PoleEdytowalne, PoleTabeli, Profil, Trasa,
-  WpisAudytu, OdczytLicznika,
+  WpisAudytu, OdczytLicznika, FiltrGps,
 } from '@/lib/types'
 import { jestPolemGPS } from '@/lib/types'
 import {
@@ -44,6 +44,7 @@ export function Ewidencja({ logId, profil, naListe }: Props) {
   const [trasy, setTrasy] = useState<Trasa[]>([])
   const [audyt, setAudyt] = useState<WpisAudytu[]>([])
   const [odczytZamykajacy, setOdczytZamykajacy] = useState<OdczytLicznika | null>(null)
+  const [filtrGps, setFiltrGps] = useState<FiltrGps | null>(null)
   const [oznaczenia, setOznaczenia] = useState<OznaczeniePola[]>([])
   const [trybOznaczania, setTrybOznaczania] = useState(false)
   const [podpis, setPodpis] = useState('')
@@ -81,7 +82,15 @@ export function Ewidencja({ logId, profil, naListe }: Props) {
     // ewidencji. Liczy go baza (odczyt_zamykajacy), żeby reguła była jedna.
     const { data: oz } = await supabase.rpc('odczyt_zamykajacy', { p_log_id: logId })
     setOdczytZamykajacy((Array.isArray(oz) ? oz[0] : oz) ?? null)
-  }, [logId, profil.imie_nazwisko, profil.rola])
+    // Ile km zdjal filtr postoju - tabela widoczna tylko dla administratora (RLS), wiec
+    // pozostalym nawet nie wysylamy zapytania.
+    if (profil.administrator) {
+      const { data: f } = await supabase
+        .from('filtr_gps').select('km_raport, km_zdjete, pominiety').eq('log_id', logId)
+        .maybeSingle()
+      setFiltrGps((f as FiltrGps | null) ?? null)
+    }
+  }, [logId, profil.imie_nazwisko, profil.rola, profil.administrator])
 
   useEffect(() => { void wczytaj() }, [wczytaj])
 
@@ -659,6 +668,7 @@ export function Ewidencja({ logId, profil, naListe }: Props) {
           trasy={trasyDokumentu}
           zablokowana={zablokowana}
           administrator={admin}
+          filtrGps={admin ? filtrGps : null}
           zapisz={zapiszKomorke}
           // Po akceptacji ewidencja jest dokumentem, a nie lista uwag - kolory znikaja.
           // Takze dla administratora, ktory moze ja wtedy edytowac.

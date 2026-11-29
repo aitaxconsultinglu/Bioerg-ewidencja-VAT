@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { OznaczeniePola, PoleEdytowalne, PoleTabeli, Trasa } from '@/lib/types'
+import type { FiltrGps, OznaczeniePola, PoleEdytowalne, PoleTabeli, Trasa } from '@/lib/types'
 import {
   OSTRZEZENIE_OGOLNY_CEL, celDoUzupelnienia, celZbytOgolny, dataPL, formatujKm, km, sumaKm,
 } from '@/lib/format'
@@ -18,6 +18,8 @@ interface Props {
    *  zamiast zwykłego zaznaczania. */
   trybOznaczania?: boolean
   przelaczOznaczenie?: (trasa: Trasa, pole: PoleEdytowalne) => void
+  /** Wynik filtra postoju z potoku GPS - tylko dla administratora, do wiersza roznicy. */
+  filtrGps?: FiltrGps | null
 }
 
 interface Zakres {
@@ -31,12 +33,15 @@ interface Zakres {
  *  Liczymy z tras, nie z odczytu: rozlozona roznica to suma (km - km_gps) na trasach
  *  poprawionych przy rozkladzie, a nierozlozona to wiersze korekty. Odczyt przeliczony
  *  ponownie po rozkladzie pokazuje juz roznice bliska zera, a slad w trasach zostaje. */
-function podsumujRoznice(trasy: Trasa[]) {
+function podsumujRoznice(trasy: Trasa[], filtr: FiltrGps | null) {
   const poprawione = trasy.filter((t) => !t.korekta
     && t.km_gps !== null && t.km_gps !== undefined
     && Math.abs(Number(t.km) - Number(t.km_gps)) >= 0.01)
   const korekty = trasy.filter((t) => t.korekta)
-  if (poprawione.length === 0 && korekty.length === 0) return null
+  const zdjete = filtr && !filtr.pominiety ? Number(filtr.km_zdjete) : 0
+  if (poprawione.length === 0 && korekty.length === 0 && zdjete < 0.01 && !filtr?.pominiety) {
+    return null
+  }
 
   const zGps = poprawione.reduce((s, t) => s + Number(t.km_gps), 0)
   const poRozkladzie = poprawione.reduce((s, t) => s + Number(t.km), 0)
@@ -44,6 +49,16 @@ function podsumujRoznice(trasy: Trasa[]) {
   const nierozlozone = korekty.reduce((s, t) => s + Number(t.km), 0)
 
   const czesci: string[] = []
+  // Najpierw filtr postoju: to dryf stojacego auta zdjety w potoku jeszcze przed
+  // importem, ktorego w tabeli juz nie widac. Razem z rozkladem z licznika daje cala
+  // skale, w jakiej urzadzenie przeklamalo przebieg wzgledem raportu Teltronic.
+  if (filtr?.pominiety) {
+    czesci.push(`filtr postoju nie zadziałał (ślad GPS nie pokrył raportu) - kilometry jak `
+      + `w raporcie Teltronic (${formatujKm(Number(filtr.km_raport))} km)`)
+  } else if (zdjete >= 0.01 && filtr) {
+    czesci.push(`filtr postoju zdjął ${formatujKm(zdjete)} km naliczonych na postoju `
+      + `(raport Teltronic: ${formatujKm(Number(filtr.km_raport))} km)`)
+  }
   if (poprawione.length > 0) {
     czesci.push(`${rozlozono > 0 ? '+' : ''}${formatujKm(rozlozono)} km rozłożono na `
       + `${poprawione.length} ${poprawione.length === 1 ? 'przejazd' : 'przejazdów'} po terenie `
@@ -54,12 +69,13 @@ function podsumujRoznice(trasy: Trasa[]) {
     czesci.push(`${nierozlozone > 0 ? '+' : ''}${formatujKm(nierozlozone)} km nie dało się `
       + 'rozłożyć na przejazdy po terenie zakładu - zostaje wiersz korekty (wymaga decyzji)')
   }
-  return { razem: rozlozono + nierozlozone, opis: czesci.join('; ') + '.' }
+  // Kolumna km: o ile ewidencja rozni sie od raportu Teltronic po wszystkich krokach.
+  return { razem: -zdjete + rozlozono + nierozlozone, opis: czesci.join('; ') + '.' }
 }
 
 export function TabelaTras({
   trasy, zablokowana, zapisz, administrator = false,
-  oznaczenia = [], trybOznaczania = false, przelaczOznaczenie,
+  oznaczenia = [], trybOznaczania = false, przelaczOznaczenie, filtrGps = null,
 }: Props) {
   const [aktywna, setAktywna] = useState<{ wiersz: number; pole: PoleTabeli } | null>(null)
   const [zakres, setZakres] = useState<Zakres | null>(null)
@@ -315,7 +331,7 @@ export function TabelaTras({
     (t) => !t.korekta && (celZbytOgolny(t.cel_wyjazdu) || celDoUzupelnienia(t.cel_wyjazdu)),
   ).length
   const ileKorekt = trasy.filter((t) => t.korekta).length
-  const roznica = podsumujRoznice(trasy)
+  const roznica = podsumujRoznice(trasy, filtrGps)
   const wartosciTras = new Map(trasy.map((t) => [t.id, t]))
   const doPoprawy = oznaczenia.filter((o) => {
     const t = wartosciTras.get(o.trip_id)
@@ -423,7 +439,7 @@ export function TabelaTras({
               <tr className="bg-blue-50 text-xs text-blue-900">
                 <td className="komorka" colSpan={5} title={roznica.opis}>
                   <span className="mr-1 text-blue-700">●</span>
-                  <span className="font-semibold">Różnica licznik – GPS (widzi tylko administrator):</span>{' '}
+                  <span className="font-semibold">Różnica GPS (widzi tylko administrator):</span>{' '}
                   {roznica.opis}
                 </td>
                 <td className="komorka text-right font-semibold tabular-nums">

@@ -51,6 +51,15 @@ export interface Ewidencja {
   vehicles: Pojazd
 }
 
+/** Wynik filtra postoju z potoku GPS dla jednej ewidencji - tylko dla administratora
+ *  (tabela filtr_gps, RLS). km_raport: suma Jazdy w raporcie Teltronic; km_zdjete: ile
+ *  z tego zdjeto jako dryf stojacego auta; pominiety: slad nie pokryl raportu. */
+export interface FiltrGps {
+  km_raport: number
+  km_zdjete: number
+  pominiety: boolean
+}
+
 export interface Trasa {
   id: string
   log_id: string
