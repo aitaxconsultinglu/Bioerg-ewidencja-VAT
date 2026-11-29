@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
   if (!user) return odpowiedz({ error: 'Brak autoryzacji' }, 401)
 
   const { data: profilWolajacego } = await serwisowy
-    .from('profiles').select('rola').eq('id', user.id).single()
+    .from('profiles').select('rola, administrator').eq('id', user.id).single()
   if (profilWolajacego?.rola !== 'ksiegowosc') {
     return odpowiedz({ error: 'Tylko księgowość może zarządzać kontami.' }, 403)
   }
@@ -88,8 +88,16 @@ Deno.serve(async (req) => {
     if (!user_id) return odpowiedz({ error: 'Brak identyfikatora konta.' }, 400)
 
     const { data: konto } = await serwisowy
-      .from('profiles').select('email').eq('id', user_id).single()
+      .from('profiles').select('email, administrator, chroniony').eq('id', user_id).single()
     if (!konto) return odpowiedz({ error: 'Nie znaleziono konta.' }, 404)
+
+    // Reset zwraca NOWE haslo wolajacemu - dla konta administratora albo chronionego
+    // oznaczaloby to, ze ksiegowosc (albo ktos z przejetym kontem ksiegowosci) moze
+    // zalogowac sie jako administrator. Takie konta resetuje tylko administrator
+    // (audyt bezpieczenstwa 29.11.2026).
+    if ((konto.administrator || konto.chroniony) && !profilWolajacego?.administrator) {
+      return odpowiedz({ error: 'Hasło tego konta może zresetować tylko administrator.' }, 403)
+    }
 
     // Reset dziala takze dla kont administratorow - zapomniane haslo to nie to samo
     // co usuniecie konta, a administrator tez moze je zgubic.
