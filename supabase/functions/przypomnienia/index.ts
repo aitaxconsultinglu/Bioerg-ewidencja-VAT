@@ -21,10 +21,10 @@ import {
 
 // Parametry SMTP z sekretow, zeby zmiana skrzynki nadawczej nie wymagala zmiany kodu.
 // Domyslnie Gmail - tak dziala potok raportowy (smtp.gmail.com:587). Dla firmowej
-// skrzynki w home.pl wystarczy ustawic SMTP_HOST i SMTP_PORT w sekretach funkcji
-// brzegowych; dokladna nazwa serwera jest w panelu home.pl albo w mailu powitalnym
+// skrzynki u dostawcy poczty wystarczy ustawic SMTP_HOST i SMTP_PORT w sekretach funkcji
+// brzegowych; dokladna nazwa serwera jest w panelu dostawcy albo w mailu powitalnym
 // (przy wlasnym certyfikacie SSL dla domeny bywa to po prostu nazwa domeny).
-// Loginem w home.pl jest PELNY adres e-mail, nie sama nazwa konta.
+// Loginem jest zwykle PELNY adres e-mail, nie sama nazwa konta.
 // trim() na nazwie serwera, porcie i loginie: wartosci sekretow wkleja sie recznie,
 // a spacja na koncu jest w panelu niewidoczna. Potwierdzone na realnej konfiguracji
 // 2026-10-21: SMTP_HOST mial koncowa spacje i wysylka padala na "invalid char found in
