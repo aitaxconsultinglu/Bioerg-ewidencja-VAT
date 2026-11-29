@@ -1,7 +1,7 @@
 // Przypomnienie o spisaniu stanu licznika - ostatniego dnia miesiaca o 13:00.
 //
 // PO CO. Od ewidencji za listopad 2026 odczyt licznika na ostatni dzien miesiaca jest
-// elementem OBOWIAZKOWYM: bez niego (wraz z godzina odczytu i zdjeciem licznika) nie da
+// elementem OBOWIAZKOWYM: bez niego (wraz z godzina odczytu; zdjecie od 29.11 opcjonalne) nie da
 // sie wyslac ewidencji do akceptacji. Kierownik musi wiec spisac licznik tego samego
 // dnia - przypomnienie o 13:00 daje mu na to resztę dnia roboczego, a jednoczesnie jest
 // na tyle pozno, ze wiekszosc kursow juz sie odbyla.
@@ -159,10 +159,11 @@ Deno.serve(async (req) => {
       'dziś ostatni dzień miesiąca - prosimy spisać stan licznika:',
       ...pojazdy.map((p) => `  - ${p}`),
       '',
-      'Co zrobić: zrobić zdjęcie licznika i wpisać jego stan w aplikacji,',
-      'w panelu "Odczyt licznika" na górze ewidencji pojazdu. Potrzebne są',
-      'trzy rzeczy: stan licznika w pełnych kilometrach, godzina odczytu',
-      'i zdjęcie licznika.',
+      'Co zrobić: wpisać stan licznika w aplikacji, w panelu "Odczyt licznika"',
+      'na górze ewidencji pojazdu. Potrzebne są: stan licznika z deski',
+      'rozdzielczej w pełnych kilometrach, dzień i godzina odczytu oraz rodzaj',
+      'odczytu "Stan na koniec miesiąca". Zdjęcie licznika można dołączyć',
+      'dodatkowo - nie jest obowiązkowe.',
       '',
       'Bez tego ewidencji za ten miesiąc nie da się wysłać do akceptacji.',
       '',

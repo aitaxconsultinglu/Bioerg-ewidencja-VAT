@@ -135,10 +135,11 @@ export function JakToDziala({ profil, naListe }: Props) {
 
         <p><strong>3. Odczyt licznika jest obowiązkowy.</strong> Na ostatni dzień każdego
         miesiąca kierownik podaje stan licznika z deski rozdzielczej - w pełnych
-        kilometrach, z godziną odczytu i ze zdjęciem licznika. Bez kompletu tych danych
-        ewidencji nie da się wysłać do akceptacji. Godzina jest konieczna, bo porównanie
-        obejmuje wyłącznie trasy zakończone do tej godziny; zdjęcie jest dowodem
-        potwierdzającym odczyt, a aplikacja odczytuje z niego godzinę wykonania.</p>
+        kilometrach, z dniem i godziną odczytu. Bez kompletu tych danych ewidencji nie da
+        się wysłać do akceptacji. Godzina jest konieczna, bo porównanie obejmuje wyłącznie
+        trasy zakończone do tej godziny. Zdjęcie licznika jest zalecane, ale nie
+        obowiązkowe - jest dodatkowym dowodem potwierdzającym odczyt, a aplikacja
+        odczytuje z niego godzinę wykonania.</p>
 
         <p><strong>4. Jak rozliczana jest różnica.</strong> Aplikacja porównuje stan
         licznika z przebiegiem wynikającym z tras. Różnica poniżej jednego kilometra to

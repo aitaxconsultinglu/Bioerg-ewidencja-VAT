@@ -107,11 +107,13 @@ export function OdczytyLicznika({
   const [odczyty, setOdczyty] = useState<OdczytLicznika[]>([])
   const [data, setData] = useState(() => domyslnaData(rok, miesiac))
   const [godzina, setGodzina] = useState('')
-  // ZAWSZE kontrolny, niezależnie od daty. Odczyt kontrolny niczego w dokumencie nie
-  // zmienia, więc pomyłka jest bez konsekwencji - a odwrotnie już nie: podpowiedziane
-  // „koniec miesiąca” dopisałoby kierownikowi pozycję korekcyjną, której nie planował.
-  // Zamknięcie miesiąca to świadoma decyzja i wymaga przestawienia tego pola.
-  const [rodzaj, setRodzaj] = useState<RodzajOdczytu>('kontrolny')
+  // Domyślnie „stan na koniec miesiąca” (decyzja klienta 29.11.2026). Od listopada 2026
+  // odczyt na ostatni dzień miesiąca jest obowiązkowy i to po niego kierownik przychodzi
+  // do tego panelu niemal zawsze - przy domyślnym „zwykłym odczycie” zapisywał odczyt,
+  // który nie zamykał miesiąca, i nie mógł potem wysłać ewidencji. Żeby ten domyślny
+  // wybór nie zamknął miesiąca przypadkową datą, zapis sprawdza, że data to ostatni
+  // dzień miesiąca (patrz zapisz).
+  const [rodzaj, setRodzaj] = useState<RodzajOdczytu>('koniec_miesiaca')
   const [stan, setStan] = useState('')
   const [zdjecie, setZdjecie] = useState<File | null>(null)
   const [zdjecieWykonano, setZdjecieWykonano] = useState<Date | null>(null)
@@ -138,10 +140,6 @@ export function OdczytyLicznika({
   }, [vehicleId, profil.administrator])
 
   useEffect(() => { void wczytaj() }, [wczytaj])
-
-  // Zmiana dnia wraca do odczytu kontrolnego: ustawienie „koniec miesiąca” z poprzedniego
-  // wpisu nie może po cichu dopisać korekty do odczytu z zupełnie innego dnia.
-  useEffect(() => { setRodzaj('kontrolny') }, [data])
 
   /** Wybór zdjęcia: czytamy z niego godzinę wykonania i podpowiadamy nią datę i godzinę
    *  odczytu. Zdjęcie przesłane komunikatorem zwykle nie ma już danych EXIF - mówimy
@@ -175,6 +173,24 @@ export function OdczytyLicznika({
     }
     if (!data) {
       setBlad('Podaj dzień, w którym odczytałeś licznik.')
+      return
+    }
+    // Godzina jest obowiązkowa: bez niej porównanie z GPS obejmuje cały dzień, razem
+    // z kursami wykonanymi już po spisaniu licznika. Zdjęcie jest opcjonalne.
+    if (!godzina) {
+      setBlad('Podaj godzinę odczytu licznika.')
+      return
+    }
+    if (rodzaj !== 'kontrolny' && rodzaj !== 'koniec_miesiaca') {
+      setBlad('Wybierz rodzaj odczytu.')
+      return
+    }
+    // „Stan na koniec miesiąca” jest wyborem domyślnym, więc pilnujemy, żeby nie zamknął
+    // miesiąca odczytem z innego dnia - np. kontrolnym spisanym w połowie miesiąca.
+    if (rodzaj === 'koniec_miesiaca' && !toKoniecMiesiaca(data)) {
+      setBlad(`Stan na koniec miesiąca podaje się z datą ostatniego dnia miesiąca `
+            + `(np. ${dataPL(ostatniDzienMiesiaca(Number(data.slice(0, 4)), Number(data.slice(5, 7))))}). `
+            + 'Jeśli to odczyt z innego dnia, w polu „Rodzaj odczytu” wybierz „Zwykły odczyt”.')
       return
     }
     setZajety(true)
@@ -217,6 +233,7 @@ export function OdczytyLicznika({
     }
     setStan('')
     setGodzina('')
+    setRodzaj('koniec_miesiaca')
     setZdjecie(null)
     setZdjecieWykonano(null)
     setZdjecieBezExif(false)
@@ -361,7 +378,7 @@ export function OdczytyLicznika({
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label className="block text-xs font-medium text-slate-700" htmlFor="odczyt-data">
-            Dzień odczytu
+            Dzień odczytu <span className="text-red-700">*</span>
           </label>
           <input
             id="odczyt-data"
@@ -374,7 +391,7 @@ export function OdczytyLicznika({
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-700" htmlFor="odczyt-godzina">
-            Godzina odczytu
+            Godzina odczytu <span className="text-red-700">*</span>
           </label>
           {/* Bez godziny odczyt porównuje się z całym dniem, więc kurs wykonany PO
               odczycie zawyża ewidencję. Przy aucie dojeżdżającym z kwatery to co tydzień
@@ -390,7 +407,7 @@ export function OdczytyLicznika({
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-700" htmlFor="odczyt-stan">
-            Stan licznika z deski rozdzielczej (km)
+            Stan licznika z deski rozdzielczej (km) <span className="text-red-700">*</span>
           </label>
           <input
             id="odczyt-stan"
@@ -415,7 +432,7 @@ export function OdczytyLicznika({
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-700" htmlFor="odczyt-zdjecie">
-            Zdjęcie licznika
+            Zdjęcie licznika (opcjonalnie)
           </label>
           <input
             id="odczyt-zdjecie"
@@ -428,7 +445,7 @@ export function OdczytyLicznika({
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-700" htmlFor="odczyt-rodzaj">
-            Rodzaj odczytu
+            Rodzaj odczytu <span className="text-red-700">*</span>
           </label>
           <select
             id="odczyt-rodzaj"
@@ -438,8 +455,8 @@ export function OdczytyLicznika({
           >
             {/* Etykiety bez objaśnień mechaniki - kierownik ma wybrać, czy to zwykły
                 odczyt, czy stan na koniec miesiąca, a nie czytać, co się dzieje dalej. */}
-            <option value="kontrolny">Zwykły odczyt</option>
             <option value="koniec_miesiaca">Stan na koniec miesiąca</option>
+            <option value="kontrolny">Zwykły odczyt</option>
           </select>
         </div>
         <Button wariant="glowny" disabled={zajety} onClick={zapisz}>
@@ -449,7 +466,8 @@ export function OdczytyLicznika({
 
       <p className="mt-2 text-xs text-slate-600">
         Wpisz tu stan licznika {nrRejestracyjny} odczytany z deski rozdzielczej, razem
-        z dniem i godziną odczytu.
+        z dniem i godziną odczytu. Pola oznaczone <span className="text-red-700">*</span>{' '}
+        są obowiązkowe, zdjęcie licznika można dołączyć dodatkowo.
       </p>
 
       {!prosty && (
