@@ -9,16 +9,18 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: "pages"
   cancel-in-progress: true
 
+# Budowanie i publikacja są w osobnych zadaniach: deploy-pages uruchomione zaraz po
+# upload-pages-artifact w tym samym zadaniu potrafi nie zobaczyć jeszcze artefaktu
+# („No artifacts named github-pages” - 24.11 i 29.11.2026; ta sama poprawka działa
+# w bioergrozliczenieSAP).
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Pobranie repozytorium
@@ -56,10 +58,17 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Przygotowanie plików do publikacji
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: 'dist'
 
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Publikacja
         id: deployment
         uses: actions/deploy-pages@v4
