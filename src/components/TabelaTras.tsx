@@ -26,6 +26,37 @@ interface Zakres {
   do_: number
 }
 
+/** Cala roznica miedzy licznikiem a GPS w tej ewidencji - do wiersza administratora.
+ *
+ *  Liczymy z tras, nie z odczytu: rozlozona roznica to suma (km - km_gps) na trasach
+ *  poprawionych przy rozkladzie, a nierozlozona to wiersze korekty. Odczyt przeliczony
+ *  ponownie po rozkladzie pokazuje juz roznice bliska zera, a slad w trasach zostaje. */
+function podsumujRoznice(trasy: Trasa[]) {
+  const poprawione = trasy.filter((t) => !t.korekta
+    && t.km_gps !== null && t.km_gps !== undefined
+    && Math.abs(Number(t.km) - Number(t.km_gps)) >= 0.01)
+  const korekty = trasy.filter((t) => t.korekta)
+  if (poprawione.length === 0 && korekty.length === 0) return null
+
+  const zGps = poprawione.reduce((s, t) => s + Number(t.km_gps), 0)
+  const poRozkladzie = poprawione.reduce((s, t) => s + Number(t.km), 0)
+  const rozlozono = poRozkladzie - zGps
+  const nierozlozone = korekty.reduce((s, t) => s + Number(t.km), 0)
+
+  const czesci: string[] = []
+  if (poprawione.length > 0) {
+    czesci.push(`${rozlozono > 0 ? '+' : ''}${formatujKm(rozlozono)} km rozłożono na `
+      + `${poprawione.length} ${poprawione.length === 1 ? 'przejazd' : 'przejazdów'} po terenie `
+      + `zakładu (z GPS ${formatujKm(zGps)} km, po rozłożeniu ${formatujKm(poRozkladzie)} km; `
+      + 'trasy oznaczone kropką)')
+  }
+  if (korekty.length > 0) {
+    czesci.push(`${nierozlozone > 0 ? '+' : ''}${formatujKm(nierozlozone)} km nie dało się `
+      + 'rozłożyć na przejazdy po terenie zakładu - zostaje wiersz korekty (wymaga decyzji)')
+  }
+  return { razem: rozlozono + nierozlozone, opis: czesci.join('; ') + '.' }
+}
+
 export function TabelaTras({
   trasy, zablokowana, zapisz, administrator = false,
   oznaczenia = [], trybOznaczania = false, przelaczOznaczenie,
@@ -284,6 +315,7 @@ export function TabelaTras({
     (t) => !t.korekta && (celZbytOgolny(t.cel_wyjazdu) || celDoUzupelnienia(t.cel_wyjazdu)),
   ).length
   const ileKorekt = trasy.filter((t) => t.korekta).length
+  const roznica = podsumujRoznice(trasy)
   const wartosciTras = new Map(trasy.map((t) => [t.id, t]))
   const doPoprawy = oznaczenia.filter((o) => {
     const t = wartosciTras.get(o.trip_id)
@@ -384,6 +416,22 @@ export function TabelaTras({
               <td className="komorka text-right tabular-nums">{formatujKm(sumaKm(trasy))}</td>
               <td className="komorka" />
             </tr>
+            {administrator && roznica && (
+              // Jeden wiersz z cala roznica licznik-GPS - wylacznie dla administratora
+              // (decyzja klienta 29.11.2026): ma widziec, na ktorym aucie GPS sie myli
+              // i o ile. Ksiegowosc i kierownik dostaja gotowy dokument bez tej kuchni.
+              <tr className="bg-blue-50 text-xs text-blue-900">
+                <td className="komorka" colSpan={5} title={roznica.opis}>
+                  <span className="mr-1 text-blue-700">●</span>
+                  <span className="font-semibold">Różnica licznik – GPS (widzi tylko administrator):</span>{' '}
+                  {roznica.opis}
+                </td>
+                <td className="komorka text-right font-semibold tabular-nums">
+                  {roznica.razem > 0 ? '+' : ''}{formatujKm(roznica.razem)}
+                </td>
+                <td className="komorka" />
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

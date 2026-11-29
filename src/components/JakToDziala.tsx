@@ -142,12 +142,15 @@ export function JakToDziala({ profil, naListe }: Props) {
         odczytuje z niego godzinę wykonania.</p>
 
         <p><strong>4. Jak rozliczana jest różnica.</strong> Aplikacja porównuje stan
-        licznika z przebiegiem wynikającym z tras. Różnica poniżej jednego kilometra to
-        zaokrąglenia i nie tworzy wpisu. Każda większa trafia do ewidencji jako osobna,
-        wyróżniona <strong>pozycja korekcyjna</strong> z datą odczytu, nazwiskiem osoby,
-        która go podała, i wskazaniem, że wynika z odczytu licznika. Dzięki temu stan
-        licznika w dokumencie jest równy stanowi w pojeździe, a ślad po różnicy pozostaje
-        widoczny. Różnic nie pomijamy i nie zaokrąglamy - korygujemy je jawnie.</p>
+        licznika z przebiegiem wynikającym z tras zakończonych do godziny odczytu. Różnica
+        poniżej jednego kilometra to zaokrąglenia i nie tworzy wpisu. Większą różnicę
+        aplikacja rozkłada proporcjonalnie na przejazdy po terenie zakładu sprzed odczytu,
+        bo tam powstaje błąd urządzeń - pozostałe trasy zostają tak, jak zapisał je GPS.
+        Trasy wykonane po godzinie odczytu liczą się do ewidencji normalnie i nie biorą
+        udziału w rozkładzie. Pierwotne kilometry z GPS pozostają zapisane, a administrator
+        widzi, w którym pojeździe i o ile kilometrów urządzenie się pomyliło. Gdy różnicy
+        nie da się rozsądnie rozłożyć na przejazdy po terenie zakładu, decyzję podejmuje
+        administrator.</p>
 
       </Sekcja>
 
