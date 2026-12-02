@@ -20,6 +20,8 @@ interface Props {
   przelaczOznaczenie?: (trasa: Trasa, pole: PoleEdytowalne) => void
   /** Wynik filtra postoju z potoku GPS - tylko dla administratora, do wiersza roznicy. */
   filtrGps?: FiltrGps | null
+  /** Odczyt zamykajacy miesiac (wynik, roznica) - tylko dla administratora. */
+  odczytAdmin?: { wynik: string; korekta_km: number | null } | null
 }
 
 interface Zakres {
@@ -28,18 +30,26 @@ interface Zakres {
   do_: number
 }
 
-/** Cala roznica miedzy licznikiem a GPS w tej ewidencji - do wiersza administratora.
+/** Podsumowanie GPS dla administratora: roznica z licznikiem i dryf postoju.
  *
- *  Liczymy z tras, nie z odczytu: rozlozona roznica to suma (km - km_gps) na trasach
- *  poprawionych przy rozkladzie, a nierozlozona to wiersze korekty. Odczyt przeliczony
- *  ponownie po rozkladzie pokazuje juz roznice bliska zera, a slad w trasach zostaje. */
-function podsumujRoznice(trasy: Trasa[], filtr: FiltrGps | null) {
+ *  Roznica z licznikiem: rozlozona to suma (km - km_gps) na trasach poprawionych przy
+ *  rozkladzie, nierozlozona to wiersze korekty. Liczona jest tylko przy wiarygodnej bazie -
+ *  odczycie z konca poprzedniego miesiaca (patrz odczyt_bazowy w bazie, decyzja 2.12.2026).
+ *
+ *  Dryf postoju (filtr_gps) to TYLKO informacja: ile raport Teltronic naliczyl, gdy auto
+ *  stalo. Od 2.12.2026 nie odejmujemy go z ewidencji, wiec nie wchodzi do kolumny km. */
+function podsumujRoznice(
+  trasy: Trasa[], filtr: FiltrGps | null,
+  odczyt: { wynik: string; korekta_km: number | null } | null,
+) {
   const poprawione = trasy.filter((t) => !t.korekta
     && t.km_gps !== null && t.km_gps !== undefined
     && Math.abs(Number(t.km) - Number(t.km_gps)) >= 0.01)
   const korekty = trasy.filter((t) => t.korekta)
-  const zdjete = filtr && !filtr.pominiety ? Number(filtr.km_zdjete) : 0
-  if (poprawione.length === 0 && korekty.length === 0 && zdjete < 0.01 && !filtr?.pominiety) {
+  const dryf = filtr && !filtr.pominiety ? Number(filtr.km_zdjete) : 0
+  const brakBazy = odczyt?.wynik === 'brak_bazy'
+  if (poprawione.length === 0 && korekty.length === 0 && dryf < 0.01 && !brakBazy
+      && !filtr?.pominiety && !(odczyt && odczyt.korekta_km !== null)) {
     return null
   }
 
@@ -49,33 +59,41 @@ function podsumujRoznice(trasy: Trasa[], filtr: FiltrGps | null) {
   const nierozlozone = korekty.reduce((s, t) => s + Number(t.km), 0)
 
   const czesci: string[] = []
-  // Najpierw filtr postoju: to dryf stojacego auta zdjety w potoku jeszcze przed
-  // importem, ktorego w tabeli juz nie widac. Razem z rozkladem z licznika daje cala
-  // skale, w jakiej urzadzenie przeklamalo przebieg wzgledem raportu Teltronic.
-  if (filtr?.pominiety) {
-    czesci.push(`filtr postoju nie zadziałał (ślad GPS nie pokrył raportu) - kilometry jak `
-      + `w raporcie Teltronic (${formatujKm(Number(filtr.km_raport))} km)`)
-  } else if (zdjete >= 0.01 && filtr) {
-    czesci.push(`filtr postoju zdjął ${formatujKm(zdjete)} km naliczonych na postoju `
-      + `(raport Teltronic: ${formatujKm(Number(filtr.km_raport))} km)`)
+  if (brakBazy) {
+    czesci.push('licznik: brak odczytu z końca poprzedniego miesiąca - różnicy z GPS nie '
+      + 'porównano i nic nie rozłożono (kilometry jak w raporcie Teltronic)')
+  } else if (odczyt?.wynik === 'do_wyjasnienia' && odczyt.korekta_km !== null) {
+    czesci.push(`licznik: różnica ${odczyt.korekta_km > 0 ? '+' : ''}`
+      + `${formatujKm(Number(odczyt.korekta_km))} km DO WYJAŚNIENIA - zbyt duża albo nie da się `
+      + 'jej rozłożyć na przejazdy po terenie zakładu; dokument bez zmian, sprawdź odczyt')
+  } else if (odczyt && odczyt.korekta_km !== null && poprawione.length === 0 && korekty.length === 0) {
+    czesci.push(`licznik: różnica względem GPS ${odczyt.korekta_km > 0 ? '+' : ''}`
+      + `${formatujKm(Number(odczyt.korekta_km))} km (${odczyt.wynik})`)
   }
   if (poprawione.length > 0) {
-    czesci.push(`${rozlozono > 0 ? '+' : ''}${formatujKm(rozlozono)} km rozłożono na `
+    czesci.push(`licznik: ${rozlozono > 0 ? '+' : ''}${formatujKm(rozlozono)} km rozłożono na `
       + `${poprawione.length} ${poprawione.length === 1 ? 'przejazd' : 'przejazdów'} po terenie `
       + `zakładu (z GPS ${formatujKm(zGps)} km, po rozłożeniu ${formatujKm(poRozkladzie)} km; `
       + 'trasy oznaczone kropką)')
   }
   if (korekty.length > 0) {
-    czesci.push(`${nierozlozone > 0 ? '+' : ''}${formatujKm(nierozlozone)} km nie dało się `
+    czesci.push(`licznik: ${nierozlozone > 0 ? '+' : ''}${formatujKm(nierozlozone)} km nie dało się `
       + 'rozłożyć na przejazdy po terenie zakładu - zostaje wiersz korekty (wymaga decyzji)')
   }
-  // Kolumna km: o ile ewidencja rozni sie od raportu Teltronic po wszystkich krokach.
-  return { razem: -zdjete + rozlozono + nierozlozone, opis: czesci.join('; ') + '.' }
+  if (filtr?.pominiety) {
+    czesci.push('dryf postoju: nie oszacowano (ślad GPS nie pokrył raportu)')
+  } else if (filtr && dryf >= 0.01) {
+    czesci.push(`dryf postoju: GPS naliczył ok. ${formatujKm(dryf)} km, gdy auto stało `
+      + `(z ${formatujKm(Number(filtr.km_raport))} km w raporcie) - tylko informacja, nie odjęto`)
+  }
+  // Kolumna km: o ile ewidencja rozni sie od raportu Teltronic - czyli wylacznie rozklad
+  // roznicy z licznikiem. Dryf jest informacja i nie zmienia dokumentu.
+  return { razem: rozlozono + nierozlozone, opis: czesci.join('; ') + '.' }
 }
 
 export function TabelaTras({
   trasy, zablokowana, zapisz, administrator = false,
-  oznaczenia = [], trybOznaczania = false, przelaczOznaczenie, filtrGps = null,
+  oznaczenia = [], trybOznaczania = false, przelaczOznaczenie, filtrGps = null, odczytAdmin = null,
 }: Props) {
   const [aktywna, setAktywna] = useState<{ wiersz: number; pole: PoleTabeli } | null>(null)
   const [zakres, setZakres] = useState<Zakres | null>(null)
@@ -331,7 +349,7 @@ export function TabelaTras({
     (t) => !t.korekta && (celZbytOgolny(t.cel_wyjazdu) || celDoUzupelnienia(t.cel_wyjazdu)),
   ).length
   const ileKorekt = trasy.filter((t) => t.korekta).length
-  const roznica = podsumujRoznice(trasy, filtrGps)
+  const roznica = podsumujRoznice(trasy, filtrGps, odczytAdmin)
   const wartosciTras = new Map(trasy.map((t) => [t.id, t]))
   const doPoprawy = oznaczenia.filter((o) => {
     const t = wartosciTras.get(o.trip_id)

@@ -118,6 +118,12 @@ export interface OdczytLicznika {
 
 export type WynikOdczytu =
   | 'zgodny' | 'skorygowany' | 'oczekuje' | 'zablokowany' | 'kontrolny'
+  /** Roznica rozlozona na przejazdy po terenie zakladu (od 24.11.2026). */
+  | 'rozlozony'
+  /** Brak odczytu z konca poprzedniego miesiaca - bez porownania z GPS (od 2.12.2026). */
+  | 'brak_bazy'
+  /** Roznica niewiarygodna albo nie do rozlozenia - dokument bez zmian, decyduje administrator. */
+  | 'do_wyjasnienia'
 
 /** Co odczyt robi z ewidencja.
  *

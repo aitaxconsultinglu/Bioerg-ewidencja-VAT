@@ -669,6 +669,9 @@ export function Ewidencja({ logId, profil, naListe }: Props) {
           zablokowana={zablokowana}
           administrator={admin}
           filtrGps={admin ? filtrGps : null}
+          odczytAdmin={admin && odczytZamykajacy
+            ? { wynik: odczytZamykajacy.wynik, korekta_km: odczytZamykajacy.korekta_km }
+            : null}
           zapisz={zapiszKomorke}
           // Po akceptacji ewidencja jest dokumentem, a nie lista uwag - kolory znikaja.
           // Takze dla administratora, ktory moze ja wtedy edytowac.

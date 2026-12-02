@@ -88,6 +88,18 @@ const OPIS_WYNIKU: Record<WynikOdczytu, { tekst: string; klasa: string }> = {
     tekst: 'ewidencja zaakceptowana',
     klasa: 'bg-amber-50 text-amber-800 ring-amber-400',
   },
+  rozlozony: {
+    tekst: 'różnicę rozłożono na trasy',
+    klasa: 'bg-blue-50 text-blue-800 ring-blue-300',
+  },
+  brak_bazy: {
+    tekst: 'brak odczytu z poprz. miesiąca - bez porównania',
+    klasa: 'bg-slate-100 text-slate-600 ring-slate-300',
+  },
+  do_wyjasnienia: {
+    tekst: 'różnica do wyjaśnienia - dokument bez zmian',
+    klasa: 'bg-amber-50 text-amber-800 ring-amber-400',
+  },
 }
 
 /** Odczyty licznika pojazdu i korekty, które z nich wynikają.
@@ -294,6 +306,18 @@ export function OdczytyLicznika({
       case 'zablokowany':
         return 'Odczyt zapisany, ale ewidencja za ten miesiąc jest już zaakceptowana. '
              + 'Korektę może nanieść tylko administrator.'
+      case 'rozlozony':
+        if (!pokazujRoznice) return 'Stan licznika na koniec miesiąca zapisany.'
+        return `Odczyt zapisany. Różnicę ${roznica !== null ? formatujKm(roznica) + ' km ' : ''}`
+             + 'rozłożono na przejazdy po terenie zakładu.'
+      case 'do_wyjasnienia':
+        if (!pokazujRoznice) return 'Stan licznika na koniec miesiąca zapisany.'
+        return `Odczyt zapisany. Różnica ${roznica !== null ? formatujKm(roznica) + ' km ' : ''}`
+             + 'jest zbyt duża albo nie da się jej rozłożyć - dokument zostaje bez zmian, '
+             + 'sprawdź odczyt.'
+      case 'brak_bazy':
+        return 'Odczyt zapisany. Nie ma odczytu z końca poprzedniego miesiąca, więc różnicy '
+             + 'z GPS nie porównano - ten odczyt będzie bazą dla kolejnego miesiąca.'
     }
   }
 
@@ -340,6 +364,15 @@ export function OdczytyLicznika({
     setKomunikat('Odczyt usunięty razem z jego pozycją korekcyjną.')
     await wczytaj()
     await poZmianie()
+  }
+
+  /** Etykieta wyniku w historii odczytow. To, czy GPS rozjechal sie z licznikiem (i czy
+   *  roznice rozlozono), widzi tylko administrator - ksiegowosc dostaje neutralny opis. */
+  function opisWyniku(w: WynikOdczytu) {
+    const neutralny = { tekst: 'stan na koniec miesiąca', klasa: OPIS_WYNIKU.kontrolny.klasa }
+    if (!pokazujRoznice && (w === 'rozlozony' || w === 'skorygowany' || w === 'zgodny'
+        || w === 'brak_bazy' || w === 'do_wyjasnienia')) return neutralny
+    return OPIS_WYNIKU[w] ?? neutralny
   }
 
   const ksiegowosc = profil.rola === 'ksiegowosc'
@@ -620,9 +653,9 @@ export function OdczytyLicznika({
                       {!prosty && (
                         <span className={cn(
                           'inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ring-1',
-                          OPIS_WYNIKU[o.wynik].klasa,
+                          opisWyniku(o.wynik).klasa,
                         )}>
-                          {OPIS_WYNIKU[o.wynik].tekst}
+                          {opisWyniku(o.wynik).tekst}
                         </span>
                       )}
                       {o.uwaga && (
