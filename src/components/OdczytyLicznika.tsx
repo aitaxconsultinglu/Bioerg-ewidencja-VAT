@@ -503,26 +503,25 @@ export function OdczytyLicznika({
         są obowiązkowe, zdjęcie licznika można dołączyć dodatkowo.
       </p>
 
-      {!prosty && (
+      {/* Mechanika porownania z GPS - wylacznie dla administratora (decyzja klienta
+          2.12.2026: roznice i dryf widzi tylko administrator). */}
+      {pokazujRoznice && (
       <p className="mt-2 text-xs text-slate-600">
         {zamykaMiesiac ? (
           <>
-            <span className="font-medium">Odczyt na koniec miesiąca</span> zamyka miesiąc:
-            aplikacja porówna go z kilometrami z GPS i, jeśli się rozjeżdżają, dopisze
-            w ewidencji pozycję korekcyjną, żeby licznik w dokumencie zgadzał się
-            z pojazdem.
+            <span className="font-medium">Odczyt na koniec miesiąca</span> aplikacja
+            porównuje z odczytem z końca poprzedniego miesiąca i kilometrami z GPS pomiędzy
+            nimi. Różnicę rozkłada na przejazdy po terenie zakładu; bez odczytu z poprzedniego
+            miesiąca albo przy zbyt dużej różnicy dokument zostaje bez zmian, a odczyt
+            oznaczony do wyjaśnienia.
           </>
         ) : (
           <>
             <span className="font-medium">Odczyt kontrolny</span> niczego w dokumencie nie
-            zmienia - tylko pokazuje, o ile ewidencja rozjeżdża się z licznikiem na ten
-            moment. Dzięki temu cotygodniowa kontrola nie zostawia w ewidencji czterech
-            pozycji korekcyjnych, a rozbieżność widać już w trakcie miesiąca i wiadomo,
-            w którym tygodniu powstała.
+            zmienia - tylko pokazuje, o ile GPS rozjeżdża się z licznikiem na ten moment.
           </>
         )}{' '}
-        Podaj godzinę, jeśli po odczycie auto jeszcze tego dnia jeździło - bez niej
-        porównanie obejmuje cały dzień razem z późniejszymi kursami.
+        Godzina odczytu ogranicza porównanie do tras zakończonych przed odczytem.
       </p>
       )}
 

@@ -23,8 +23,6 @@ function Sekcja({ tytul, children }: { tytul: string; children: React.ReactNode 
 }
 
 export function JakToDziala({ profil, naListe }: Props) {
-  const tylkoKierownik = profil.rola === 'kierownik' && !profil.administrator
-
   return (
     <div className="space-y-5">
       <button
@@ -84,32 +82,22 @@ export function JakToDziala({ profil, naListe }: Props) {
           na koniec miesiąca - odczyt można wpisać kiedykolwiek, choćby przy wymianie opon.
           Wpisane odczyty widać pod tabelą tras.
         </p>
-        {/* Dalej jest mechanika dokumentu: po co jest rodzaj odczytu, jak liczy sie
-            porownanie i co robi korekta. Kierownik ma wpisac liczbe z licznika i tyle
-            (decyzja klienta 6.11.2026); dokument prowadzi ksiegowosc. */}
-        {!tylkoKierownik && (<>
+        {/* Mechanika porownania z GPS - wylacznie dla administratora (decyzja klienta
+            2.12.2026). Kierownik wpisuje liczbe z licznika, ksiegowosc prowadzi dokument. */}
+        {profil.administrator && (<>
         <p>
           Odczyt ma <strong>rodzaj</strong>. <strong>Kontrolny</strong> tylko pokazuje, o ile
-          ewidencja rozjeżdża się z licznikiem na ten moment - dokumentu nie rusza. Taki
-          wpisuje się w trakcie miesiąca, choćby co piątek: dzięki temu widać, w którym
-          tygodniu powstała rozbieżność, a w dokumencie nie przybywa pozycji.{' '}
-          <strong>Na koniec miesiąca</strong> zamyka miesiąc - jeśli odczyt i GPS rozjeżdżają
-          się o co najmniej kilometr, dopisuje w ewidencji <strong>pozycję korekcyjną</strong>{' '}
-          wyróżnioną na niebiesko, żeby stan licznika w dokumencie zgadzał się z pojazdem.
-          Korekta ma kilometry, więc wchodzi do sumy „Razem”, i bywa ujemna, gdy GPS naliczył
-          więcej, niż auto faktycznie przejechało.
+          GPS rozjeżdża się z licznikiem na ten moment - dokumentu nie rusza.{' '}
+          <strong>Na koniec miesiąca</strong> aplikacja porównuje z odczytem z końca
+          poprzedniego miesiąca: różnica = odczyt − (poprzedni odczyt + kilometry z GPS
+          pomiędzy). Różnicę rozkłada na przejazdy po terenie zakładu sprzed odczytu.
         </p>
         <p>
-          Warto podać też <strong>godzinę odczytu</strong>. Bez niej porównanie obejmuje cały
-          dzień - razem z kursami wykonanymi już PO spisaniu licznika, co przy aucie
-          wracającym wieczorem do domu daje co tydzień ten sam, nieprawdziwy minus. Z godziną
-          liczą się tylko trasy zakończone do tej pory. Trasy sprzed listopada 2026 nie mają
-          w bazie godzin i liczą się całym dniem.
-        </p>
-        <p>
-          Odczytu z miesiąca, którego danych GPS jeszcze nie ma, nic nie traci: zostaje
-          zapisany, a korekta naliczy się sama po wgraniu danych. Pozycji korekcyjnej nie
-          edytuje się w tabeli - zmienia się ją, poprawiając albo usuwając sam odczyt.
+          Nic się nie rozkłada, gdy nie ma odczytu z końca poprzedniego miesiąca (wynik „brak
+          bazy”) albo gdy różnica jest większa niż 50 km i 30% przebiegu z GPS lub nie mieści
+          się w przejazdach po terenie zakładu (wynik „do wyjaśnienia”). Dokument zostaje
+          wtedy z kilometrami z GPS, a decyzję podejmuje administrator. Księgowość i kierownik
+          nie widzą różnic.
         </p>
         </>)}
       </Sekcja>
@@ -128,10 +116,10 @@ export function JakToDziala({ profil, naListe }: Props) {
 
         <p><strong>2. Znane ograniczenie urządzeń.</strong> Gdy pojazd stoi, odbiornik
         potrafi raportować kolejne pozycje nieco przesunięte względem siebie, a system
-        dostawcy sumuje te przesunięcia do przebiegu. Dlatego przebieg przeliczamy
-        samodzielnie i pomijamy odcinki, w których urządzenie raportuje zerową prędkość -
-        prędkość mierzona jest niezależnie od pozycji i przy postoju wynosi zero. To
-        ogranicza, ale nie usuwa całej rozbieżności, dlatego obowiązuje punkt 3.</p>
+        dostawcy sumuje te przesunięcia do przebiegu. W listopadzie 2026 było to od 1 do
+        9 km na pojazd w skali miesiąca. Kilometrów w ewidencji z tego powodu nie zmieniamy
+        - wiążący jest odczyt licznika (punkt 3), a skalę błędu urządzeń monitoruje
+        administrator.</p>
 
         <p><strong>3. Odczyt licznika jest obowiązkowy.</strong> Na ostatni dzień każdego
         miesiąca kierownik podaje stan licznika z deski rozdzielczej - w pełnych
@@ -141,16 +129,15 @@ export function JakToDziala({ profil, naListe }: Props) {
         obowiązkowe - jest dodatkowym dowodem potwierdzającym odczyt, a aplikacja
         odczytuje z niego godzinę wykonania.</p>
 
-        <p><strong>4. Jak rozliczana jest różnica.</strong> Aplikacja porównuje stan
-        licznika z przebiegiem wynikającym z tras zakończonych do godziny odczytu. Różnica
-        poniżej jednego kilometra to zaokrąglenia i nie tworzy wpisu. Większą różnicę
-        aplikacja rozkłada proporcjonalnie na przejazdy po terenie zakładu sprzed odczytu,
-        bo tam powstaje błąd urządzeń - pozostałe trasy zostają tak, jak zapisał je GPS.
-        Trasy wykonane po godzinie odczytu liczą się do ewidencji normalnie i nie biorą
-        udziału w rozkładzie. Pierwotne kilometry z GPS pozostają zapisane, a administrator
-        widzi, w którym pojeździe i o ile kilometrów urządzenie się pomyliło. Gdy różnicy
-        nie da się rozsądnie rozłożyć na przejazdy po terenie zakładu, decyzję podejmuje
-        administrator.</p>
+        <p><strong>4. Jak rozliczana jest różnica.</strong> Aplikacja porównuje odczyt
+        licznika z odczytem z końca poprzedniego miesiąca powiększonym o kilometry z GPS
+        z tras zakończonych pomiędzy odczytami. Różnica poniżej jednego kilometra to
+        zaokrąglenia. Większą różnicę aplikacja rozkłada proporcjonalnie na przejazdy po
+        terenie zakładu sprzed odczytu, bo tam powstaje błąd urządzeń - pozostałe trasy
+        zostają tak, jak zapisał je GPS, a trasy wykonane po godzinie odczytu liczą się
+        normalnie. Bez odczytu z poprzedniego miesiąca, przy różnicy niewiarygodnie dużej
+        albo niemożliwej do rozłożenia dokument zostaje bez zmian, a decyzję podejmuje
+        administrator. Pierwotne kilometry z GPS pozostają zapisane.</p>
 
       </Sekcja>
 
