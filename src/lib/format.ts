@@ -40,8 +40,8 @@ const CELE_KROTKIE_ALE_KONKRETNE = [
  *   1) cel po sprowadzeniu do małych liter i bez końcowej interpunkcji jest DOKŁADNIE
  *      jednym ze zwrotów z listy powyżej, ALBO jest krótszy niż 20 znaków;
  *   2) nie zawiera nazwy własnej - czyli żadnego słowa pisanego wielką literą poza
- *      pierwszym. Nazwa kontrahenta ("Synthos", "PKN Orlen", "Komagra") taką nazwą jest,
- *      więc "Prace remontowe w ramach zlecenia dla Synthos Dwory" przechodzi, a samo
+ *      pierwszym. Nazwa kontrahenta (np. "Firma Przykładowa") taką nazwą jest, więc
+ *      "Prace remontowe w ramach zlecenia dla Firma Przykładowa" przechodzi, a samo
  *      "Prace remontowe" - nie.
  *
  *  To ostrzeżenie, nie blokada. Kierownik może mieć rację w sytuacji, której nie
