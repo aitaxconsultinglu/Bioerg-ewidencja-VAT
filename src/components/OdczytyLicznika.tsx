@@ -16,6 +16,11 @@ interface Props {
   /** Wywoływane po każdej zmianie, która mogła ruszyć trasy albo stany licznika -
    *  widok ewidencji musi się wtedy przeładować. */
   poZmianie: () => void | Promise<void>
+  /** Ewidencja zaakceptowana - jej miesiac jest zamkniety, odczytu z niego nie da sie juz
+   *  wpisac (poza administratorem). Panel podpowiada wtedy koniec ostatniego zakonczonego
+   *  miesiaca, a nie date tej ewidencji: 1.12.2026 kierownik wpisywal stan z 30.11 w panelu
+   *  pazdziernika i nadpisal prawdziwy odczyt z 31.10. */
+  zamknieta?: boolean
 }
 
 /** Dzisiejsza data w strefie polskiej, w formacie dla <input type="date">.
@@ -47,6 +52,16 @@ function ostatniDzienMiesiaca(rok: number, miesiac: number) {
  *  październik zostaje nietknięty i wysyłka do akceptacji nadal jest zablokowana.
  *  Dokładnie to zgłosił kierownik 3.11.2026. Podpowiadamy więc koniec miesiąca ewidencji,
  *  a gdy ten miesiąc jeszcze trwa - dzisiaj, bo przyszłej daty baza nie przyjmie. */
+/** Ostatni dzien ostatniego ZAKONCZONEGO miesiaca (dzis, gdy dzis jest ostatni dzien). */
+function koniecOstatniegoMiesiaca() {
+  const dzis = dzisiajPL()
+  const r = Number(dzis.slice(0, 4))
+  const m = Number(dzis.slice(5, 7))
+  const tenMiesiac = ostatniDzienMiesiaca(r, m)
+  if (tenMiesiac === dzis) return dzis
+  return m === 1 ? ostatniDzienMiesiaca(r - 1, 12) : ostatniDzienMiesiaca(r, m - 1)
+}
+
 function domyslnaData(rok: number, miesiac: number) {
   const koniec = ostatniDzienMiesiaca(rok, miesiac)
   const dzis = dzisiajPL()
@@ -114,10 +129,11 @@ const OPIS_WYNIKU: Record<WynikOdczytu, { tekst: string; klasa: string }> = {
  *  w kolejnych miesiącach. Tabela nie ma polityki INSERT właśnie dlatego, żeby nie dało
  *  się zapisać odczytu bez tych dwóch kroków. */
 export function OdczytyLicznika({
-  vehicleId, nrRejestracyjny, rok, miesiac, profil, poZmianie,
+  vehicleId, nrRejestracyjny, rok, miesiac, profil, poZmianie, zamknieta = false,
 }: Props) {
   const [odczyty, setOdczyty] = useState<OdczytLicznika[]>([])
-  const [data, setData] = useState(() => domyslnaData(rok, miesiac))
+  const [data, setData] = useState(() =>
+    zamknieta && !profil.administrator ? koniecOstatniegoMiesiaca() : domyslnaData(rok, miesiac))
   const [godzina, setGodzina] = useState('')
   // Domyślnie „stan na koniec miesiąca” (decyzja klienta 29.11.2026). Od listopada 2026
   // odczyt na ostatni dzień miesiąca jest obowiązkowy i to po niego kierownik przychodzi

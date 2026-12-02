@@ -499,6 +499,7 @@ export function Ewidencja({ logId, profil, naListe }: Props) {
         miesiac={ewidencja.miesiac}
         profil={profil}
         poZmianie={wczytaj}
+        zamknieta={ewidencja.status === 'zaakceptowana'}
       />
 
       <div className="rounded-lg border border-slate-200 bg-white p-5">

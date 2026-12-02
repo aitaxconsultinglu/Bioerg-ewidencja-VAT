@@ -7,7 +7,7 @@
 -- Bez takiego odczytu zostaje dotychczasowy lancuch (koniec poprzedniej ewidencji).
 -- Miesiace do listopada 2026 wlacznie licza sie jak dotad - zaakceptowane dokumenty nie
 -- zmieniaja stanow. Miedzy listopadem a grudniem moze wiec byc jednorazowy, jawny przeskok
--- rowny bledowi GPS z poprzednich miesiecy (np. KOS3310H ok. -416 km za IX-XI).
+-- rowny bledowi GPS z poprzednich miesiecy (w jednym z aut ok. -416 km za IX-XI).
 
 create or replace function public.przelicz_licznik_pojazdu(p_vehicle_id uuid)
 returns void
